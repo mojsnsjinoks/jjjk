@@ -1,0 +1,205 @@
+<!--
+    client-form.html — Public client intake form for FitForce AI
+    No login required. This is the page coaches share with their clients.
+
+    Flow:
+      1. Reads the "id" query parameter (a clientFormId UUID).
+      2. Queries Firestore "clients" collection where clientFormId == id.
+      3. If not found → shows "invalid or expired" message.
+      4. If status is not "pending_form" → shows "already submitted" message.
+      5. Otherwise → displays the intake form.
+      6. On submit → updates the client document with all form fields,
+         sets status to "form_submitted" and subscriptionStartDate to
+         the server timestamp, then shows a thank-you confirmation.
+
+    NOTE: A Firestore composite index on "clientFormId" (Ascending) is
+    required for the query. Create it in Firebase Console > Firestore > Indexes.
+-->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FitForce AI — Client Intake Form</title>
+    <link rel="stylesheet" href="assets/css/styles.css">
+</head>
+<body>
+    <!-- Loading overlay (shown while looking up the client link) -->
+    <div id="form-loading" class="auth-loading">
+        <div class="spinner-large"></div>
+    </div>
+
+    <!-- Main content (revealed after the client link is verified) -->
+    <div class="form-container" id="form-content" style="display: none;">
+        <div class="form-card">
+            <!-- Header -->
+            <div class="form-header">
+                <div class="logo">Fit<span>Force</span></div>
+                <h1>Client Intake Form</h1>
+                <p class="form-subtitle">
+                    Fill out this form so your coach can create your personalized fitness plan.
+                </p>
+            </div>
+
+            <!-- Error message banner -->
+            <div id="error-message" class="error-message"></div>
+
+            <!-- Success message banner -->
+            <div id="success-message" class="success-message"></div>
+
+            <!-- Invalid / expired link state -->
+            <div id="invalid-link" class="empty-state" style="display: none;">
+                <h3>This Link Is Invalid or Expired</h3>
+                <p>Please contact your coach for a new invitation link.</p>
+            </div>
+
+            <!-- Already submitted state -->
+            <div id="already-submitted" class="empty-state" style="display: none;">
+                <h3>Already Submitted</h3>
+                <p>You've already submitted your info. Your coach will be in touch soon.</p>
+            </div>
+
+            <!-- Thank-you confirmation state -->
+            <div id="thank-you" class="empty-state" style="display: none;">
+                <h3>Thank You!</h3>
+                <p>Your information has been submitted successfully.</p>
+                <p>Your coach will prepare your personalized fitness plan soon.</p>
+            </div>
+
+            <!-- The intake form -->
+            <form id="client-form" novalidate style="display: none;">
+
+                <!-- === Section 1: About You === -->
+                <div class="form-section">
+                    <h2 class="section-title">About You</h2>
+
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="name">Full Name *</label>
+                            <input type="text" id="name" name="name"
+                                   placeholder="Jane Doe" required autocomplete="name">
+                        </div>
+                        <div class="form-group">
+                            <label for="phone">Phone Number *</label>
+                            <input type="tel" id="phone" name="phone"
+                                   placeholder="(555) 123-4567" required autocomplete="tel">
+                        </div>
+                    </div>
+
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="age">Age *</label>
+                            <input type="number" id="age" name="age"
+                                   placeholder="25" min="1" max="120" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="weight">Weight (kg) *</label>
+                            <input type="number" id="weight" name="weight"
+                                   placeholder="70" min="30" max="300" step="0.1" required>
+                        </div>
+                    </div>
+
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="height">Height (cm) *</label>
+                            <input type="number" id="height" name="height"
+                                   placeholder="170" min="100" max="250" required>
+                        </div>
+                        <div class="form-group" style="visibility: hidden;">
+                            <!-- Spacer to balance the grid -->
+                            <label>&nbsp;</label>
+                            <input type="text" readonly value=" ">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- === Section 2: Fitness Profile === -->
+                <div class="form-section">
+                    <h2 class="section-title">Your Fitness Profile</h2>
+
+                    <div class="form-group">
+                        <label for="fitnessGoal">Fitness Goal *</label>
+                        <select id="fitnessGoal" name="fitnessGoal" required>
+                            <option value="">— Select a goal —</option>
+                            <option value="fat_loss">Fat Loss</option>
+                            <option value="muscle_gain">Muscle Gain</option>
+                            <option value="general_fitness">General Fitness</option>
+                            <option value="maintenance">Maintenance</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="fitnessLevel">Current Activity Level *</label>
+                        <select id="fitnessLevel" name="fitnessLevel" required>
+                            <option value="">— Select a level —</option>
+                            <option value="beginner">Beginner (new to exercise)</option>
+                            <option value="intermediate">Intermediate (regular exerciser)</option>
+                            <option value="advanced">Advanced (experienced lifter/athlete)</option>
+                        </select>
+                    </div>
+
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="trainingDaysPerWeek">Training Days per Week *</label>
+                            <input type="number" id="trainingDaysPerWeek" name="trainingDaysPerWeek"
+                                   placeholder="3" min="1" max="7" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="mealsPerDay">Meals per Day *</label>
+                            <input type="number" id="mealsPerDay" name="mealsPerDay"
+                                   placeholder="3" min="1" max="10" required>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- === Section 3: Preferences & Health === -->
+                <div class="form-section">
+                    <h2 class="section-title">Preferences &amp; Health</h2>
+
+                    <div class="form-group">
+                        <label for="likedFoods">Foods You Like *</label>
+                        <textarea id="likedFoods" name="likedFoods"
+                                  placeholder="e.g. chicken, rice, eggs, avocado"
+                                  required></textarea>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="dislikedFoods">Foods You Dislike or Are Allergic To *</label>
+                        <textarea id="dislikedFoods" name="dislikedFoods"
+                                  placeholder="e.g. peanuts, shellfish — or 'none'"
+                                  required></textarea>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="injuries">
+                            Injuries or Health Conditions
+                            <small>(optional)</small>
+                        </label>
+                        <textarea id="injuries" name="injuries"
+                                  placeholder="e.g. previous knee injury, lactose intolerance"
+                                  rows="3"></textarea>
+                    </div>
+                </div>
+
+                <button type="submit" class="btn btn-primary btn-block" id="submit-btn">
+                    <span class="btn-text">Submit Intake Form</span>
+                    <span class="btn-loading" style="display: none;">
+                        <span class="spinner"></span> Submitting...
+                    </span>
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Firebase SDK (compat versions) — loaded via CDN -->
+    <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+
+    <!-- Firebase configuration — replace placeholders with your keys -->
+    <script src="assets/js/firebase-config.js"></script>
+
+    <!-- Client form logic — link verification, validation, submission -->
+    <script src="assets/js/client-form.js"></script>
+</body>
+</html>

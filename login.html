@@ -1,0 +1,73 @@
+<!--
+    login.html — Coach login page for FitForce AI
+    Email/Password form using Firebase Authentication. After login,
+    the coach's Firestore "status" field is checked:
+      - "pending" → shows: "Your account is awaiting activation."
+      - "active"  → redirects to dashboard.html
+    Also auto-checks auth state on page load — if already signed in
+    and active, redirects to dashboard immediately.
+-->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FitForce AI — Login</title>
+    <link rel="stylesheet" href="assets/css/styles.css">
+</head>
+<body>
+    <div class="auth-container">
+        <div class="auth-card">
+            <div class="auth-header">
+                <div class="logo">Fit<span>Force</span></div>
+                <h1>Coach Login</h1>
+                <p>Enter your email and password to access your dashboard.</p>
+            </div>
+
+            <!-- Success banner (shown when redirected from signup) -->
+            <div id="success-message" class="success-message"></div>
+
+            <!-- Error / status banner -->
+            <div id="error-message" class="error-message"></div>
+
+            <form id="login-form" autocomplete="off">
+                <div class="form-group">
+                    <label for="email">Email Address</label>
+                    <input type="email" id="email" name="email"
+                           placeholder="jane@example.com"
+                           required autocomplete="email">
+                </div>
+
+                <div class="form-group">
+                    <label for="password">Password</label>
+                    <input type="password" id="password" name="password"
+                           placeholder="Your password"
+                           required autocomplete="current-password">
+                </div>
+
+                <button type="submit" class="btn btn-primary btn-block" id="submit-btn">
+                    <span class="btn-text">Log In</span>
+                    <span class="btn-loading">
+                        <span class="spinner"></span> Signing In...
+                    </span>
+                </button>
+            </form>
+
+            <div class="auth-footer">
+                <p>Need an account? <a href="signup.html">Request a coach account</a></p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Firebase SDK (compat versions) — loaded via CDN -->
+    <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+
+    <!-- Firebase configuration — replace placeholders with your own keys -->
+    <script src="assets/js/firebase-config.js"></script>
+
+    <!-- Authentication logic — form handling, status check, redirect -->
+    <script src="assets/js/auth.js"></script>
+</body>
+</html>

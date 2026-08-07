@@ -1,0 +1,186 @@
+<!--
+    client-detail.html — Coach-facing client detail & plan editor for FitForce AI
+    Protected page (requires active Firebase Auth session + "active" coach status).
+
+    Shows:
+      - Client's submitted form info (name, goal, weight, foods, etc.)
+      - An editable weekly plan table (7 days: Mon–Sun) with meal and training columns
+      - "Save Plan" button → stores the table data in Firestore (field: weeklyPlan)
+      - Editable subscription end date with an update button
+      - "Download PDF" button → generates and downloads a clean PDF
+
+    Dependencies (scripts loaded in order):
+      - Firebase compat SDK via CDN
+      - firebase-config.js — initializes Firebase
+      - auth.js — provides logout() and showError()/showSuccess() helpers
+      - client-detail.js — auth guard, data loading, plan editing
+      - jsPDF + autoTable via CDN (cdnjs)
+      - pdf-export.js — PDF generation logic
+-->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FitForce AI — Client Detail</title>
+    <link rel="stylesheet" href="assets/css/styles.css">
+</head>
+<body>
+    <!-- Loading overlay (shown while checking auth + loading client data) -->
+    <div id="detail-loading" class="auth-loading">
+        <div class="spinner-large"></div>
+    </div>
+
+    <!-- Main content (revealed after auth check + data load) -->
+    <div class="detail-container" id="detail-content" style="display: none;">
+
+        <!-- Header: back link + logo -->
+        <div class="dashboard-header">
+            <a href="dashboard.html" class="btn btn-secondary btn-sm">← Back to Dashboard</a>
+            <div class="logo">Fit<span>Force</span></div>
+        </div>
+
+        <!-- Error / success banners -->
+        <div id="error-message" class="error-message"></div>
+        <div id="success-message" class="success-message"></div>
+
+        <!-- Client Information Card -->
+        <div class="client-info-card">
+            <h2 class="section-title">Client Information</h2>
+
+            <div class="client-info-grid">
+                <div class="info-item">
+                    <label>Name</label>
+                    <span id="info-name">—</span>
+                </div>
+                <div class="info-item">
+                    <label>Phone</label>
+                    <span id="info-phone">—</span>
+                </div>
+                <div class="info-item">
+                    <label>Age</label>
+                    <span id="info-age">—</span>
+                </div>
+                <div class="info-item">
+                    <label>Weight</label>
+                    <span id="info-weight">—</span>
+                </div>
+                <div class="info-item">
+                    <label>Height</label>
+                    <span id="info-height">—</span>
+                </div>
+                <div class="info-item">
+                    <label>Fitness Goal</label>
+                    <span id="info-goal">—</span>
+                </div>
+                <div class="info-item">
+                    <label>Fitness Level</label>
+                    <span id="info-level">—</span>
+                </div>
+                <div class="info-item">
+                    <label>Training Days</label>
+                    <span id="info-training-days">—</span>
+                </div>
+                <div class="info-item">
+                    <label>Meals Per Day</label>
+                    <span id="info-meals">—</span>
+                </div>
+                <div class="info-item">
+                    <label>Liked Foods</label>
+                    <span id="info-liked">—</span>
+                </div>
+                <div class="info-item">
+                    <label>Disliked Foods</label>
+                    <span id="info-disliked">—</span>
+                </div>
+                <div class="info-item">
+                    <label>Injuries / Health</label>
+                    <span id="info-injuries">—</span>
+                </div>
+            </div>
+
+            <!-- Subscription End Date editor -->
+            <div class="subscription-end">
+                <h3 class="section-title">Subscription</h3>
+                <div class="info-item">
+                    <label>Start Date</label>
+                    <span id="sub-start">—</span>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="subscriptionEndDate">End Date</label>
+                        <input type="date" id="subscriptionEndDate">
+                    </div>
+                    <button type="button" class="btn btn-secondary btn-sm" id="update-sub-btn">
+                        Update End Date
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Weekly Plan Editor -->
+        <div class="plan-editor">
+            <h2 class="section-title">Weekly Plan</h2>
+            <p class="form-subtitle">
+                Edit meals and training for each day of the week.
+                Click "Save Plan" to store your changes.
+            </p>
+
+            <div class="plan-table-wrapper">
+                <table class="plan-table">
+                    <thead>
+                        <tr>
+                            <th>Day</th>
+                            <th>Breakfast</th>
+                            <th>Lunch</th>
+                            <th>Dinner</th>
+                            <th>Snacks</th>
+                            <th>Training</th>
+                        </tr>
+                    </thead>
+                    <tbody id="plan-tbody">
+                        <!-- Rows rendered by client-detail.js -->
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="plan-actions">
+                <button type="button" class="btn btn-primary" id="save-plan-btn">
+                    <span class="btn-text">Save Plan</span>
+                    <span class="btn-loading" style="display: none;">
+                        <span class="spinner"></span> Saving...
+                    </span>
+                </button>
+                <button type="button" class="btn btn-secondary" id="download-pdf-btn">
+                    <span class="btn-text">Download PDF</span>
+                    <span class="btn-loading" style="display: none;">
+                        <span class="spinner"></span> Generating...
+                    </span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Firebase SDK (compat versions) — loaded via CDN -->
+    <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+
+    <!-- Firebase configuration → replace placeholders with your own keys -->
+    <script src="assets/js/firebase-config.js"></script>
+
+    <!-- Auth helpers (provides logout(), showError(), showSuccess()) -->
+    <script src="assets/js/auth.js"></script>
+
+    <!-- Client detail logic (auth guard, data loading, plan editor) -->
+    <script src="assets/js/client-detail.js"></script>
+
+    <!-- jsPDF for PDF export -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <!-- jsPDF autoTable plugin for table rendering -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+
+    <!-- PDF export logic -->
+    <script src="assets/js/pdf-export.js"></script>
+</body>
+</html>

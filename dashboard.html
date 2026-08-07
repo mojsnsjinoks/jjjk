@@ -1,0 +1,100 @@
+<!--
+    dashboard.html — Coach dashboard for FitForce AI
+    Protected page showing the logged-in coach's clients in a table.
+    Requires Firebase Authentication session + "active" coach status
+    (checked by dashboard.js). Provides:
+      - Header with coach name + logout
+      - "Add Client" button → creates Firestore doc + shareable link modal
+      - Client list table (name, status, subscription end date)
+      - Clickable rows → client-detail.html?id=<clientDocId>
+-->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FitForce AI — Dashboard</title>
+    <link rel="stylesheet" href="assets/css/styles.css">
+</head>
+<body>
+    <!-- Loading overlay shown while auth state is being verified -->
+    <div id="auth-loading" class="auth-loading">
+        <div class="spinner-large"></div>
+    </div>
+
+    <!-- Dashboard content (hidden until auth check passes) -->
+    <div class="dashboard-container" id="dashboard-content">
+
+        <!-- Header: Logo + welcome + logout -->
+        <div class="dashboard-header">
+            <div class="logo">Fit<span>Force</span></div>
+            <div class="dashboard-user">
+                <span id="coach-name">Welcome, Coach</span>
+                <button type="button" class="btn btn-secondary btn-sm" onclick="logout()">
+                    Log Out
+                </button>
+            </div>
+        </div>
+
+        <!-- Action bar: Add Client button + client count -->
+        <div class="dashboard-actions">
+            <button type="button" class="btn btn-primary" id="add-client-btn">
+                <span class="btn-text">+ Add Client</span>
+                <span class="btn-loading" style="display: none;">
+                    <span class="spinner"></span> Creating...
+                </span>
+            </button>
+            <span id="client-count" class="client-count"></span>
+        </div>
+
+        <!-- Empty state (shown when no clients exist) -->
+        <div id="empty-state" class="empty-state" style="display: none;">
+            <p>No clients yet. Click "+ Add Client" to create one and get a shareable link.</p>
+        </div>
+
+        <!-- Client list table -->
+        <table class="client-table">
+            <thead>
+                <tr>
+                    <th>Name</th>
+                    <th>Status</th>
+                    <th>Subscription End</th>
+                </tr>
+            </thead>
+            <tbody id="clients-tbody">
+                <!-- Filled dynamically by dashboard.js -->
+            </tbody>
+        </table>
+    </div>
+
+    <!-- Shareable Link Modal -->
+    <div id="link-modal" class="modal">
+        <div class="modal-content">
+            <h3>Shareable Client Link</h3>
+            <p>Send this link to your client so they can fill out their intake form:</p>
+            <div class="link-container">
+                <input type="text" id="client-link" readonly>
+                <button type="button" class="btn btn-primary" id="copy-btn">Copy Link</button>
+            </div>
+            <button type="button" class="btn btn-secondary" id="close-modal">Close</button>
+        </div>
+    </div>
+
+    <!-- Toast notification (created dynamically if not in DOM) -->
+    <div id="toast" class="toast"></div>
+
+    <!-- Firebase SDK (compat versions) — loaded via CDN -->
+    <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+
+    <!-- Firebase configuration — replace placeholders in this file with your keys -->
+    <script src="assets/js/firebase-config.js"></script>
+
+    <!-- Auth helpers (provides logout()) -->
+    <script src="assets/js/auth.js"></script>
+
+    <!-- Dashboard logic — auth guard, client list, add client, modal -->
+    <script src="assets/js/dashboard.js"></script>
+</body>
+</html>

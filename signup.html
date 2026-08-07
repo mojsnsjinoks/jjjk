@@ -1,0 +1,87 @@
+<!--
+    signup.html — Coach account request form for FitForce AI
+    Collects coach details (name, email, phone, password) and on submit:
+      1. Creates a Firebase Authentication user (Email/Password provider)
+      2. Creates a Firestore document in the "coaches" collection with
+         status: "pending" and a server-side timestamp
+    After success, redirects to login.html with a success flag.
+-->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FitForce AI — Sign Up</title>
+    <link rel="stylesheet" href="assets/css/styles.css">
+</head>
+<body>
+    <div class="auth-container">
+        <div class="auth-card">
+            <div class="auth-header">
+                <div class="logo">Fit<span>Force</span></div>
+                <h1>Create Coach Account</h1>
+                <p>Request your coach profile. An admin will review and activate your account.</p>
+            </div>
+
+            <div id="error-message" class="error-message"></div>
+
+            <form id="signup-form" autocomplete="off">
+                <div class="form-group">
+                    <label for="name">Full Name</label>
+                    <input type="text" id="name" name="name" placeholder="Jane Doe"
+                           required autocomplete="name">
+                </div>
+
+                <div class="form-group">
+                    <label for="email">Email Address</label>
+                    <input type="email" id="email" name="email" placeholder="jane@example.com"
+                           required autocomplete="email">
+                </div>
+
+                <div class="form-group">
+                    <label for="phone">Phone Number</label>
+                    <input type="tel" id="phone" name="phone" placeholder="(555) 123-4567"
+                           required autocomplete="tel">
+                </div>
+
+                <div class="form-group">
+                    <label for="password">Password</label>
+                    <input type="password" id="password" name="password"
+                           placeholder="At least 6 characters"
+                           minlength="6" required autocomplete="new-password">
+                    <small>Minimum 6 characters</small>
+                </div>
+
+                <div class="form-group">
+                    <label for="confirm-password">Confirm Password</label>
+                    <input type="password" id="confirm-password" name="confirm-password"
+                           placeholder="Re-type your password"
+                           minlength="6" required autocomplete="new-password">
+                </div>
+
+                <button type="submit" class="btn btn-primary btn-block" id="submit-btn">
+                    <span class="btn-text">Request Account</span>
+                    <span class="btn-loading">
+                        <span class="spinner"></span> Creating Account...
+                    </span>
+                </button>
+            </form>
+
+            <div class="auth-footer">
+                <p>Already have an account? <a href="login.html">Log in</a></p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Firebase SDK (compat versions) — loaded via CDN -->
+    <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+
+    <!-- Firebase configuration — replace placeholders with your own keys -->
+    <script src="assets/js/firebase-config.js"></script>
+
+    <!-- Authentication logic — form handling, validation, loading states -->
+    <script src="assets/js/auth.js"></script>
+</body>
+</html>

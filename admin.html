@@ -1,0 +1,142 @@
+<!--
+    admin.html — Admin dashboard for FitForce AI
+    Protected page accessible ONLY by a specific admin email address.
+
+    Features:
+      - Admin login form (email + password via Firebase Auth)
+      - Coach list table (name, email, phone, status, createdAt)
+      - Pending coaches shown first for quick approval
+      - "Activate" button → sets coach status to "active" in Firestore
+      - "Deactivate" button → sets coach status to "suspended"
+      - "Reactivate" button → restores a suspended coach to "active"
+      - Summary: "X pending, Y active coaches"
+      - Logout
+
+    Security: The admin's email is checked against a hardcoded ADMIN_EMAIL
+    constant in /assets/js/admin.js. This is basic client-side protection;
+    for production, move this check to Firestore Security Rules.
+
+    Scripts (loaded in order):
+      - Firebase compat SDK via CDN
+      - firebase-config.js  — initializes Firebase
+      - auth.js             — provides showError/showSuccess, logout()
+      - admin.js            — admin logic
+-->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FitForce AI — Admin Dashboard</title>
+    <link rel="stylesheet" href="assets/css/styles.css">
+</head>
+<body>
+    <!-- Loading overlay (shown while checking auth state) -->
+    <div id="admin-loading" class="auth-loading">
+        <div class="spinner-large"></div>
+    </div>
+
+    <!-- Main page wrapper (revealed after auth check) -->
+    <div id="admin-page" style="display: none; max-width: 960px; width: 90%; margin: 0 auto; padding: 24px 16px;">
+
+        <!-- Shared error / success banners (used by auth.js showError/showSuccess) -->
+        <div id="error-message" class="error-message"></div>
+        <div id="success-message" class="success-message"></div>
+
+        <!-- === Admin Login Section (shown when not authenticated) === -->
+        <div id="admin-login-section">
+            <div class="auth-container">
+                <div class="auth-card">
+                    <div class="auth-header">
+                        <div class="logo">Fit<span>Force</span></div>
+                        <h1>Admin Login</h1>
+                        <p>Enter your admin credentials to access the dashboard.</p>
+                    </div>
+
+                    <form id="admin-login-form" autocomplete="off">
+                        <div class="form-group">
+                            <label for="admin-email">Email Address</label>
+                            <input type="email" id="admin-email" name="admin-email"
+                                   placeholder="admin@fitforce.ai"
+                                   required autocomplete="email">
+                        </div>
+
+                        <div class="form-group">
+                            <label for="admin-password">Password</label>
+                            <input type="password" id="admin-password" name="admin-password"
+                                   placeholder="Your password"
+                                   required autocomplete="current-password">
+                        </div>
+
+                        <button type="submit" class="btn btn-primary btn-block" id="admin-login-btn">
+                            <span class="btn-text">Log In</span>
+                            <span class="btn-loading" style="display: none;">
+                                <span class="spinner"></span> Signing In...
+                            </span>
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <!-- === Admin Dashboard (shown when authenticated as admin) === -->
+        <div id="admin-dashboard" style="display: none;">
+
+            <!-- Header: logo + admin email + logout -->
+            <div class="dashboard-header">
+                <div class="logo">Fit<span>Force</span></div>
+                <div class="dashboard-user">
+                    <span id="admin-email-display" class="dashboard-welcome"></span>
+                    <button type="button" class="btn btn-secondary btn-sm" onclick="logout()">
+                        Log Out
+                    </button>
+                </div>
+            </div>
+
+            <!-- Summary count -->
+            <div id="admin-summary" class="admin-summary">
+                Loading coach data...
+            </div>
+
+            <!-- Coach table -->
+            <div class="admin-table-wrapper">
+                <table class="admin-table">
+                    <thead>
+                        <tr>
+                            <th>Name</th>
+                            <th>Email</th>
+                            <th>Phone</th>
+                            <th>Status</th>
+                            <th>Created</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody id="coaches-tbody">
+                        <!-- Filled dynamically by admin.js -->
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Empty state -->
+            <div id="coaches-empty" class="empty-state" style="display: none;">
+                <h3>No Coaches Found</h3>
+                <p>No coaches have signed up yet.</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Firebase SDK (compat versions) — loaded via CDN -->
+    <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+
+    <!-- Firebase configuration → replace placeholders with your keys -->
+    <script src="assets/js/firebase-config.js"></script>
+
+    <!-- Auth helpers (provides showError/showSuccess/logout) -->
+    <script src="assets/js/auth.js"></script>
+
+    <!-- Admin dashboard logic -->
+    <script src="assets/js/admin.js"></script>
+</body>
+</html>
